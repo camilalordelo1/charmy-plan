@@ -1,8 +1,7 @@
+import { calendarRequest, SESSION_KEY } from "./src/services/shared-calendar.js";
+
 "use strict";
 
-// This is a convenience gate on a public static site, NOT secure authentication.
-const ACCESS_PASSWORD = "charmy2026";
-const ACCESS_KEY = "charmy:access";
 const form = document.querySelector("form");
 const passwordInput = document.querySelector("#password");
 const message = document.querySelector("#message");
@@ -48,19 +47,25 @@ function cleanupOldSite() {
 }
 cleanupOldSite();
 
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (passwordInput.value !== ACCESS_PASSWORD) {
-    message.textContent = "Senha incorreta. Tente novamente.";
-    passwordInput.focus();
-    return;
-  }
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  message.textContent = "";
   try {
-    sessionStorage.setItem(ACCESS_KEY, "ok");
-  } catch {
-    message.textContent = "Este navegador bloqueou o armazenamento de sessão. Abra o site no Safari ou Chrome.";
-    return;
+    const { token } = await calendarRequest("login", { password: passwordInput.value });
+    try {
+      sessionStorage.setItem(SESSION_KEY, token);
+    } catch {
+      message.textContent = "Este navegador bloqueou o armazenamento de sessão.";
+      return;
+    }
+    passwordInput.value = "";
+    window.location.assign(new URL("planner.html", location.href).href);
+  } catch (error) {
+    message.textContent = error.message || "Não foi possível entrar. Tente novamente.";
+    passwordInput.focus();
+  } finally {
+    submit.disabled = false;
   }
-  passwordInput.value = "";
-  window.location.assign(new URL("planner.html", location.href).href);
 });

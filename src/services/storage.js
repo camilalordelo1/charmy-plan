@@ -1,15 +1,23 @@
-// Preserve the existing key so previously saved calendars remain available.
-const STORAGE_KEY = "charmy-dec2026-v1";
+import { calendarRequest } from "./shared-calendar.js";
 
-export function loadPosts(fallback) {
+export function loadLegacyPosts(fallback) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const saved = JSON.parse(localStorage.getItem("charmy-dec2026-v1"));
     return Array.isArray(saved) ? saved : fallback;
   } catch {
     return fallback;
   }
 }
 
-export function savePosts(posts) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+let revision = 0;
+
+export async function readCalendar() {
+  const data = await calendarRequest("load");
+  revision = data.revision;
+  return data.posts;
+}
+
+export async function savePosts(posts) {
+  const data = await calendarRequest("save", { posts, revision });
+  revision = data.revision;
 }

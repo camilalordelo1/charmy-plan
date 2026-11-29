@@ -5,6 +5,7 @@ import { postArtwork, applyArtworkFormat } from "./data/post-artworks.js";
 import { mountTiktokPreview } from "./views/tiktok-preview.js";
 import {
   loadUploads,
+  registerSyncedUploads,
   uploaded,
   isVideoUpload,
   storeUpload,
@@ -21,30 +22,68 @@ import { matchesPostCategory } from "./utils/post-filter.js";
 import { notionPosts } from "./data/notion-posts.js";
 import { openMediaLibrary } from "./views/media-library.js";
 import { suggestions } from "./data/posts.js";
-import { loadPosts, savePosts } from "./services/storage.js";
+import { loadLegacyPosts, readCalendar, savePosts } from "./services/storage.js";
 import { card } from "./views/post-card.js";
 
 const $ = (selector) => document.querySelector(selector);
-let posts = loadPosts([...notionPosts, ...suggestions]).map(applyArtworkFormat);
+const legacyPosts = loadLegacyPosts(null);
+let posts = (legacyPosts ?? [...notionPosts, ...suggestions]).map(applyArtworkFormat);
+let syncing = false;
+let loaded = false;
+let restoredLocal = false;
+
+async function refreshCalendar() {
+  if (syncing || $("#editor").open) return;
+  syncing = true;
+  try {
+    const remote = await readCalendar();
+    if (remote) posts = remote.map(applyArtworkFormat);
+    await registerSyncedUploads(posts);
+    $("#restoreLocal").hidden = !legacyPosts || restoredLocal;
+    loaded = true;
+    $("#syncStatus").textContent = "";
+    render();
+  } catch (error) {
+    $("#syncStatus").textContent = error.message;
+  } finally {
+    syncing = false;
+  }
+}
 let view = "grid";
 let ideas = false;
 let kpis = false;
 let media = false;
 let editing = null;
 let editEnabled = false;
+let mediaPending = false;
 let draftUploadId = "";
 let videoConversionController = null;
 const postViewer = createPostViewer(post => openEditor(post.id));
 
-function save() {
-  try {
-    savePosts(posts);
-  } catch {
-    alert(
-      "Não foi possível salvar neste navegador. Exporte uma cópia do planejamento.",
-    );
+async function save(nextPosts) {
+  if (syncing || !loaded) {
+    alert("Aguarde o carregamento do calendário online.");
+    return false;
   }
-  render();
+  syncing = true;
+  try {
+    const prepared = await Promise.all(nextPosts.map(async post => {
+      const item = uploaded(post);
+      if (!post.uploadId || post.upload || !item?.file) return post;
+      const synced = await storeUpload(item.id, item.file, item.originalFile);
+      return { ...post, upload: { name: synced.name, type: synced.type } };
+    }));
+    await savePosts(prepared);
+    posts = prepared;
+    $("#syncStatus").textContent = "Alterações sincronizadas.";
+    render();
+    return true;
+  } catch (error) {
+    alert(error.message || "Não foi possível sincronizar. Tente novamente.");
+    return false;
+  } finally {
+    syncing = false;
+  }
 }
 function filtered() {
   return posts
@@ -151,8 +190,8 @@ function openEditor(id, date) {
   $("#saveMediaFolder").hidden = !uploaded(p);
   refreshVideoActions(p);
   $("#postUploadStatus").textContent = uploaded(p)
-    ? "Mídia salva neste navegador: " + uploaded(p).name
-    : "Adicione a mídia aqui. Ela será salva neste navegador.";
+    ? "Mídia anexada: " + uploaded(p).name
+    : "Adicione uma foto ou vídeo ao post.";
   updatePostPreview(p);
   setEditorMode(!id);
   $("#delete").hidden = !id;
@@ -188,26 +227,24 @@ $("#calendar").onkeydown = (e) => {
 };
 $("#new").onclick = () => openEditor();
 $("#close").onclick = () => $("#editor").close();
-$("#form").onsubmit = (e) => {
+$("#form").onsubmit = async (e) => {
   e.preventDefault();
-  if (!editEnabled) return;
+  if (!editEnabled || mediaPending) return;
   const values = Object.fromEntries(new FormData(e.target));
   values.uploadId = draftUploadId;
   values.title = values.title.trim();
   if (!values.title) return;
   values.id = editing || crypto.randomUUID();
-  if (editing)
-    posts = posts.map((p) => (p.id === editing ? { ...p, ...values } : p));
-  else posts.push(values);
-  save();
-  $("#editor").close();
+  const item = uploaded({ uploadId: draftUploadId });
+  values.upload = item && (item.synced || !item.url.startsWith("blob:")) ? { name: item.name, type: item.type } : null;
+  const nextPosts = editing
+    ? posts.map((post) => post.id === editing ? { ...post, ...values } : post)
+    : [...posts, values];
+  if (await save(nextPosts)) $("#editor").close();
 };
-$("#delete").onclick = () => {
-  if (confirm("Excluir este post do planejamento?")) {
-    posts = posts.filter((p) => p.id !== editing);
-    save();
-    $("#editor").close();
-  }
+$("#delete").onclick = async () => {
+  if (confirm("Excluir este post do planejamento?") &&
+      await save(posts.filter((post) => post.id !== editing))) $("#editor").close();
 };
 for (const id of ["search", "channel", "status"])
   $("#" + id).addEventListener("input", render);
@@ -249,6 +286,15 @@ $("#export").onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+$("#restoreLocal").onclick = async () => {
+  if (!legacyPosts || !confirm("Levar os posts e mídias deste navegador para o calendário compartilhado? Posts com o mesmo ID serão substituídos.")) return;
+  const merged = new Map(posts.map(post => [post.id, post]));
+  for (const post of legacyPosts) merged.set(post.id, applyArtworkFormat(post));
+  if (await save([...merged.values()])) {
+    restoredLocal = true;
+    $("#restoreLocal").hidden = true;
+  }
+};
 $("#import").onclick = () => $("#importFile").click();
 $("#importFile").onchange = async (e) => {
   try {
@@ -278,8 +324,13 @@ $("#importFile").onchange = async (e) => {
     )
       throw Error();
     if (confirm("Substituir o planejamento atual pelo arquivo?")) {
-      posts = incoming.map((p) => applyArtworkFormat({ ...p, id: crypto.randomUUID() }));
-      save();
+      await save(incoming.map((p) => {
+        const online = p.upload && p.uploadId;
+        const local = uploaded(p)?.file;
+        return applyArtworkFormat({
+          ...p, id: crypto.randomUUID(), uploadId: online || local ? p.uploadId : "",
+        });
+      }));
     }
   } catch {
     alert(
@@ -305,8 +356,7 @@ $("#addScripts").onclick = () => {
       `Adicionar ${missing.length} roteiro(s) do PDF sem remover os posts atuais? As datas e horários são sugestões.`,
     )
   ) {
-    posts.push(...missing.map((script) => ({ ...script })));
-    save();
+    void save([...posts, ...missing.map((script) => ({ ...script }))]);
   }
 };
 render();
@@ -331,8 +381,7 @@ $("#addNotion").onclick = () => {
       `Adicionar ${missing.length} posts do Notion, preservando os posts atuais?`,
     )
   ) {
-    posts.push(...missing.map((item) => ({ ...item })));
-    save();
+    void save([...posts, ...missing.map((item) => ({ ...item }))]);
   }
 };
 
@@ -480,7 +529,9 @@ $("#postUploadFile").onchange = async (event) => {
     status.textContent = "Selecione uma imagem ou vídeo.";
     return;
   }
-  status.textContent = "Salvando mídia…";
+  mediaPending = true;
+  $("#savePost").disabled = true;
+  status.textContent = "Enviando mídia…";
   try {
     let previewFile = file;
     if (/\.(heic|heif)$/i.test(file.name)) {
@@ -497,13 +548,10 @@ $("#postUploadFile").onchange = async (event) => {
     }
     const id = crypto.randomUUID();
     await storeUpload(id, previewFile);
+    if (!$("#editor").open || !editEnabled) return;
     draftUploadId = id;
-    if (editing) {
-      posts = posts.map((p) => (p.id === editing ? { ...p, uploadId: id } : p));
-      save();
-    }
     const current = editing
-      ? posts.find((p) => p.id === editing)
+      ? { ...posts.find((p) => p.id === editing), uploadId: draftUploadId }
       : {
           title: $("#form").elements.title.value,
           notes: $("#form").elements.notes.value,
@@ -513,12 +561,14 @@ $("#postUploadFile").onchange = async (event) => {
     updatePostPreview(current);
     $("#saveMediaFolder").hidden = false;
     status.textContent =
-      "Mídia salva neste navegador. Você também pode guardar uma cópia na pasta img.";
-  } catch {
-    status.textContent =
-      "Não foi possível salvar a mídia. Verifique espaço no navegador e o formato do arquivo.";
+      "Mídia pronta. Clique em Salvar para sincronizar o post.";
+  } catch (error) {
+    status.textContent = error.message || "Não foi possível enviar a mídia.";
+  } finally {
+    mediaPending = false;
+    $("#savePost").disabled = false;
+    event.target.value = "";
   }
-  event.target.value = "";
 };
 $("#saveMediaFolder").onclick = async () => {
   try {
@@ -565,14 +615,28 @@ $("#convertPostVideo").onclick = async () => {
   $("#postPreviewImage").querySelector("video")?.pause();
   try {
     const { convertToMp4 } = await import("./services/video-conversion.js");
-    const converted = await convertToMp4(item.originalFile || item.file, {
+    const response = item.file ? null : await fetch(item.url, { signal: controller.signal });
+    if (response && !response.ok) throw new Error("Não foi possível baixar o vídeo.");
+    const original = item.originalFile || item.file || new File([await response.blob()], item.name, { type: item.type });
+    const converted = await convertToMp4(original, {
       signal: controller.signal,
       onProgress: (message) => {
         status.textContent = message;
       },
     });
     if (controller.signal.aborted) return;
-    await storeUpload(item.id, converted, item.originalFile || item.file);
+    const id = crypto.randomUUID();
+    await storeUpload(id, converted, original);
+    if (controller.signal.aborted) return;
+    const previousId = draftUploadId;
+    draftUploadId = id;
+    if (editing) {
+      const upload = { name: converted.name, type: converted.type };
+      if (!await save(posts.map(post => post.id === editing ? { ...post, uploadId: id, upload } : post))) {
+        draftUploadId = previousId;
+        return;
+      }
+    }
     const current = editing
       ? posts.find((post) => post.id === editing)
       : {
@@ -583,7 +647,7 @@ $("#convertPostVideo").onclick = async () => {
     render();
     updatePostPreview(current);
     status.textContent =
-      "Vídeo convertido para MP4/H.264 e salvo neste navegador. Pressione reproduzir. O original foi preservado.";
+      "Vídeo convertido para MP4/H.264. O original foi preservado.";
   } catch (error) {
     status.textContent = controller.signal.aborted
       ? "Conversão cancelada. O vídeo original foi preservado."
@@ -612,3 +676,7 @@ function openArtworkLibraryFromHash() {
 }
 window.addEventListener("hashchange", openArtworkLibraryFromHash);
 openArtworkLibraryFromHash();
+
+await refreshCalendar();
+window.addEventListener("focus", refreshCalendar);
+setInterval(refreshCalendar, 60_000);

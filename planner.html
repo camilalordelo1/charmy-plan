@@ -5,9 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>CHARMY⭐</title>
     <script>
-      // Client-side navigation guard only; public GitHub Pages files remain accessible.
       try {
-        if (sessionStorage.getItem("charmy:access") !== "ok") {
+        if (!sessionStorage.getItem("charmy:shared-session")) {
           location.replace("./");
         }
       } catch {
@@ -166,11 +165,12 @@
         FEITO DE IDEIAS, ESTILO E PERSONALIDADE. <span>Charmy ♡</span>
       </footer>
       <p class="localnote">
-        Rascunhos de sugestão · Alterações salvas neste navegador. Exporte para
-        guardar uma cópia.
+        Posts e mídias sincronizados entre navegadores.
+        <span id="syncStatus" role="status"></span>
         <button id="addNotion">Adicionar posts do Notion</button
         ><button id="addScripts">Adicionar roteiros do PDF</button
         ><button id="export">Exportar JSON ↗</button
+        ><button id="restoreLocal" type="button" hidden>Trazer dados deste navegador</button
         ><button id="import">Importar</button
         ><input type="file" id="importFile" accept="application/json" hidden />
       </p>
@@ -228,7 +228,7 @@
             hidden
           />
           <p id="postUploadStatus" role="status">
-            Uploads ficam salvos neste navegador. Use a opção de pasta para
+            Clique em Salvar para sincronizar a mídia com o post. Use a opção de pasta para
             guardar uma cópia local.
           </p>
         </div>

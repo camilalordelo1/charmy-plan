@@ -1,3 +1,4 @@
+import { calendarRequest } from "./shared-calendar.js";
 import { postMedia } from "../data/post-media.js";
 const items = new Map();
 let db;
@@ -28,36 +29,33 @@ export async function loadUploads() {
 export function uploaded(post) {
   return items.get(post.uploadId);
 }
+export async function registerSyncedUploads(posts) {
+  const records = posts.filter(post => post.uploadId && post.upload?.name && post.upload?.type);
+  if (!records.length) return;
+  const urls = await calendarRequest("media", { ids: [...new Set(records.map(post => post.uploadId))] });
+  const byId = new Map(urls.map(item => [item.path, item.signedUrl]));
+  for (const { uploadId, upload } of records) {
+    const url = byId.get(uploadId);
+    if (!url) continue;
+    const previous = items.get(uploadId);
+    if (previous?.url.startsWith("blob:")) URL.revokeObjectURL(previous.url);
+    items.set(uploadId, { ...previous, ...upload, id: uploadId, url, synced: true });
+  }
+}
 export async function storeUpload(id, file, originalFile = file) {
-  if (!db) await database();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction("uploads", "readwrite");
-    tx.objectStore("uploads").put({
-      id,
-      file,
-      name: file.name,
-      type: file.type,
-      originalFile,
-    });
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-  const old = items.get(id);
-  if (old) URL.revokeObjectURL(old.url);
-  const item = {
-    id,
-    file,
-    name: file.name,
-    type: file.type,
-    url: URL.createObjectURL(file),
-    originalFile,
-  };
+  const existing = items.get(id);
+  if (existing?.synced) return existing;
+  const type = file.type || (/\.mov$/i.test(file.name) ? "video/quicktime" : "");
+  const { url } = await calendarRequest("upload", { id, type, size: file.size });
+  const response = await fetch(url, { method: "PUT", headers: { "Content-Type": type, "x-upsert": "false" }, body: file });
+  if (!response.ok) throw new Error("Não foi possível enviar a mídia. Tente novamente.");
+  const item = { id, file, name: file.name, type, url: URL.createObjectURL(file), originalFile, synced: true };
+  if (existing?.url.startsWith("blob:")) URL.revokeObjectURL(existing.url);
   items.set(id, item);
   return item;
 }
 export async function saveUploadToFolder(item) {
-  if (!window.showDirectoryPicker) {
+  if (!item.file || !window.showDirectoryPicker) {
     const a = document.createElement("a");
     a.href = item.url;
     a.download = item.name;
