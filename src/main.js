@@ -89,9 +89,11 @@ async function save(nextPosts) {
   }
 }
 function filtered() {
+  const socialFeed = !ideas && (view === "feed" || view === "tiktok");
   return posts
     .filter(
       (p) =>
+        (!socialFeed || p.channel !== CLUB_CHANNEL) &&
         (!ideas || p.status === "Ideia") &&
         matchesPostCategory(p, view === "club" && !ideas ? CLUB_CHANNEL : $("#channel").value) &&
         (!$("#status").value || p.status === $("#status").value) &&
