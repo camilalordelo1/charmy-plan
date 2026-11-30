@@ -34,7 +34,9 @@ let loaded = false;
 let restoredLocal = false;
 
 async function refreshCalendar() {
-  if (syncing || $("#editor").open || (club && [...$("#calendar").querySelectorAll("audio, video")].some(player => !player.paused))) return;
+  if (syncing || $("#editor").open) return;
+  if (view === "club" && ($("#calendar details[open]") ||
+    [...$("#calendar").querySelectorAll("audio, video")].some(player => !player.paused))) return;
   syncing = true;
   try {
     const remote = await readCalendar();
@@ -52,7 +54,6 @@ async function refreshCalendar() {
 }
 let view = "grid";
 let ideas = false;
-let club = false;
 let kpis = false;
 let media = false;
 let editing = null;
@@ -92,7 +93,7 @@ function filtered() {
     .filter(
       (p) =>
         (!ideas || p.status === "Ideia") &&
-        matchesPostCategory(p, club ? CLUB_CHANNEL : $("#channel").value) &&
+        matchesPostCategory(p, view === "club" && !ideas ? CLUB_CHANNEL : $("#channel").value) &&
         (!$("#status").value || p.status === $("#status").value) &&
         `${p.title} ${p.notes} ${p.pillar}`
           .toLowerCase()
@@ -107,8 +108,7 @@ function render() {
   $("#new").hidden = kpis || media;
   $("main > .localnote").hidden = kpis || media;
   for (const [id, active] of [
-    ["calendarNav", !club && !ideas && !kpis && !media],
-    ["clubNav", club],
+    ["calendarNav", !ideas && !kpis && !media],
     ["ideasNav", ideas && !kpis && !media],
     ["kpisNav", kpis],
     ["mediaNav", media],
@@ -122,35 +122,35 @@ function render() {
   $("#approved").textContent = posts.filter(
     (p) => p.status === "Aprovado",
   ).length;
+  const club = view === "club" && !ideas;
   const data = filtered();
-  $("#viewTitle").textContent = ideas
-    ? "Banco de ideias"
-    : club ? CLUB_CHANNEL : "Calendário editorial";
+  $("#viewTitle").textContent = ideas ? "Banco de ideias" : "Calendário editorial";
   $("#viewDescription").textContent = ideas
     ? "Rascunhos para transformar em conteúdo."
-    : club ? "Canal de transmissão do Instagram" : "Cada post, uma nova conexão.";
+    : "Cada post, uma nova conexão.";
   $("#channel").hidden = club;
-  $("#feedView").hidden = club;
-  $("#tiktokView").hidden = club;
-  $("#gridView").classList.toggle("selected", view === "grid" && !ideas);
-  $("#listView").textContent = club ? "Conversa" : "☷ Lista";
   $("#new").textContent = club ? "＋ Nova mensagem" : "＋ Novo post";
-  $("#listView").classList.toggle("selected", view === "list" || ideas);
-  $("#feedView").classList.toggle("selected", view === "feed" && !ideas);
-  $("#tiktokView").classList.toggle("selected", view === "tiktok" && !ideas);
-  if (club && view === "list") {
+  for (const [id, active] of [
+    ["gridView", view === "grid" && !ideas],
+    ["listView", view === "list" || ideas],
+    ["feedView", view === "feed" && !ideas],
+    ["tiktokView", view === "tiktok" && !ideas],
+    ["clubView", club],
+  ]) {
+    const button = $("#" + id);
+    button.classList.toggle("selected", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  if (club) {
     $("#calendar").innerHTML = clubChatMarkup(data);
   } else if (view === "tiktok" && !ideas) {
     $("#calendar").innerHTML = tiktokFeedMarkup(data);
   } else if (view === "feed" && !ideas) {
     $("#calendar").innerHTML = feedMarkup(data);
   } else if (view === "list" || ideas) {
-    const emptyMessage = club
-      ? "Nenhuma publicação do Clube Charmy para estes filtros."
-      : "Nenhum post por aqui. Que tal criar uma nova ideia? ✧";
     const entries = data.length
       ? data.map((post) => card(post, true)).join("")
-      : `<div class="empty">${emptyMessage}</div>`;
+      : `<div class="empty">Nenhum post por aqui. Que tal criar uma nova ideia? ✧</div>`;
     $("#calendar").innerHTML = `<div class="list">${entries}</div>`;
   } else {
     let html =
@@ -183,8 +183,8 @@ function openEditor(id, date) {
         title: "",
         date: date || "2026-12-01",
         time: "18:00",
-        channel: club ? CLUB_CHANNEL : "Instagram",
-        format: club ? "Mensagem" : "Reels",
+        channel: view === "club" && !ideas ? CLUB_CHANNEL : "Instagram",
+        format: view === "club" && !ideas ? "Mensagem" : "Reels",
         status: "Ideia",
         pillar: "Estilo & identidade",
         notes: "",
@@ -203,6 +203,7 @@ function openEditor(id, date) {
     $("#form").elements[name].value =
       name === "format" && p.channel === CLUB_CHANNEL ? clubFormat(p) : p[name] || "";
   const isClub = p.channel === CLUB_CHANNEL;
+  $("#editor").classList.toggle("club-editor", isClub);
   $("#uploadPost").textContent = isClub ? "＋ Adicionar áudio, foto ou vídeo" : "＋ Adicionar foto ou vídeo";
   $("#postUploadFile").accept = isClub
     ? "audio/*,image/*,video/*,.mp3,.m4a,.wav,.ogg,.heic,.heif"
@@ -286,25 +287,21 @@ $("#gridView").onclick = () => {
 };
 $("#listView").onclick = () => {
   view = "list";
+  ideas = false;
   render();
 };
 $("#ideasNav").onclick = () => {
-  club = false;
   media = false;
   kpis = false;
   ideas = true;
   render();
 };
-$("#clubNav").onclick = () => {
-  club = true;
-  media = false;
-  kpis = false;
+$("#clubView").onclick = () => {
+  view = "club";
   ideas = false;
-  view = "list";
   render();
 };
 $("#calendarNav").onclick = () => {
-  club = false;
   media = false;
   kpis = false;
   ideas = false;
@@ -312,7 +309,6 @@ $("#calendarNav").onclick = () => {
   render();
 };
 $("#kpisNav").onclick = () => {
-  club = false;
   media = false;
   kpis = true;
   ideas = false;
@@ -404,7 +400,6 @@ $("#addScripts").onclick = () => {
 render();
 
 $("#mediaNav").onclick = () => {
-  club = false;
   media = true;
   kpis = false;
   ideas = false;
@@ -490,6 +485,7 @@ $("#feedView").onclick = () => {
   render();
 };
 function updatePostPreview(post) {
+  const clubPost = post.channel === CLUB_CHANNEL;
   const preview = $("#postPreview");
   $("#editor").classList.toggle("tiktok-dialog", view === "tiktok");
   $("#editor").classList.remove("tiktok-landscape");
@@ -543,7 +539,7 @@ function updatePostPreview(post) {
     img.src = url;
     img.alt = post.title;
     image.append(img);
-  } else if (!hasCarousel) {
+  } else if (!hasCarousel && !clubPost) {
     const placeholder = document.createElement("div");
     placeholder.className = "feed-placeholder";
     placeholder.textContent = post.title + " · Escolha uma capa em Editar post";
@@ -553,9 +549,9 @@ function updatePostPreview(post) {
     .querySelectorAll(".tiktok-overlay")
     .forEach((el) => el.remove());
   if (view === "tiktok") mountTiktokPreview(preview, image, post);
-  $("#postPreviewCaption").textContent =
-    postCaption(post) ||
-    "Legenda ainda não definida. O roteiro completo está disponível abaixo.";
+  $("#postPreviewCaption").textContent = clubPost
+    ? post.notes || ""
+    : postCaption(post) || "Legenda ainda não definida. O roteiro completo está disponível abaixo.";
 }
 
 $("#tiktokView").onclick = () => {

@@ -311,7 +311,7 @@ textarea {
   padding: 12px 0;
 }
 .day {
-  min-height: 126px;
+  min-height: 96px;
   padding: 10px 8px;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -1186,7 +1186,7 @@ main,
   }
   #calendar .day {
     min-width: 0;
-    min-height: 150px;
+    min-height: 108px;
     padding: 12px 10px;
     border-right: 1px solid var(--border);
   }
@@ -1974,8 +1974,8 @@ main,
 }
 
 .club-chat {
-  max-width: 760px;
-  margin: 0 auto 1.5rem;
+  max-width: 620px;
+  margin: 0 auto 1rem;
   border: 1px solid #e9dcee;
   border-radius: 1.5rem;
   background: #fcf9fd;
@@ -1986,14 +1986,14 @@ main,
   display: flex;
   align-items: center;
   gap: .75rem;
-  padding: 1rem 1.25rem;
+  padding: .55rem .8rem;
   border-bottom: 1px solid #e9dcee;
   background: #fff;
 }
 
 .club-chat-header img {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.15rem;
+  height: 2.15rem;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -2014,24 +2014,24 @@ main,
 .club-messages {
   display: flex;
   flex-direction: column;
-  gap: .9rem;
+  gap: .5rem;
   list-style: none;
   margin: 0;
-  padding: 1.25rem clamp(.75rem, 4vw, 2rem);
+  padding: .65rem clamp(.65rem, 3vw, 1.25rem);
 }
 
 .club-date {
   text-align: center;
-  padding-block: .5rem;
+  padding-block: .15rem;
 }
 
 .club-entry {
-  width: min(100%, 34rem);
+  width: min(100%, 29rem);
   align-self: flex-end;
 }
 
 .club-message {
-  padding: .85rem 1rem;
+  padding: .5rem .7rem;
   border-radius: 1.15rem 1.15rem .35rem 1.15rem;
   background: #eee0f4;
   color: #301d38;
@@ -2039,7 +2039,7 @@ main,
 }
 
 .club-message h3 {
-  margin: .2rem 0 .45rem;
+  margin: .15rem 0 .25rem;
   font-size: 1rem;
 }
 
@@ -2057,7 +2057,7 @@ main,
 #postPreviewImage audio {
   display: block;
   max-width: 100%;
-  margin-block: .5rem;
+  margin-block: .35rem;
 }
 
 .club-meta {
@@ -2065,10 +2065,67 @@ main,
   align-items: center;
   justify-content: flex-end;
   gap: .65rem;
-  margin-top: .25rem;
+  margin-top: .1rem;
 }
 
 .club-meta button {
   min-height: 2rem;
   padding: .2rem .55rem;
+}
+
+.club-notes summary {
+  cursor: pointer;
+}
+
+.club-notes summary span {
+  overflow-wrap: anywhere;
+}
+
+.club-notes summary small {
+  display: block;
+  color: #694575;
+  font-size: .875rem;
+  text-decoration: underline;
+}
+
+.club-notes[open] summary span {
+  display: none;
+}
+
+.club-notes[open] .club-text {
+  margin-top: .35rem;
+}
+
+.club-image {
+  display: inline-block;
+}
+
+.club-message img,
+.club-message video,
+#editor.club-editor #postPreviewImage :is(img, video) {
+  width: auto;
+  max-width: 100%;
+  max-height: 7.5rem;
+  object-fit: contain;
+}
+
+.calendar-controls .views {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+#editor.club-editor .preview-social {
+  display: none;
+}
+
+#editor.club-editor .post-preview-body {
+  padding: .55rem .75rem;
+}
+
+#editor.club-editor #postPreviewCaption {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
 }

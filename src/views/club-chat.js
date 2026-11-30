@@ -20,9 +20,22 @@ function attachmentMarkup(post) {
     return `<video controls playsinline preload="none" src="${src}" aria-label="${esc(post.title)}"></video>`;
   }
   if (item.type.startsWith("image/")) {
-    return `<img src="${src}" loading="lazy" alt="${esc(post.title)}">`;
+    return `<a class="club-image" href="${src}" target="_blank" rel="noopener" aria-label="Ampliar imagem de ${esc(post.title)}"><img src="${src}" loading="lazy" alt="${esc(post.title)}"></a>`;
   }
   return "";
+}
+
+function notesMarkup(notes) {
+  const lines = notes.split("\n").filter(line => line.trim());
+  if (!notes) return "";
+  if (lines.length <= 3 && notes.length <= 200) {
+    return `<p class="club-text">${esc(notes)}</p>`;
+  }
+  const summary = lines.slice(0, 2).join(" ").slice(0, 160).trim();
+  return `<details class="club-notes">
+    <summary><span>${esc(summary)}…</span><small>Ler mensagem</small></summary>
+    <p class="club-text">${esc(notes)}</p>
+  </details>`;
 }
 
 function messageMarkup(post, firstOfDay) {
@@ -35,7 +48,7 @@ function messageMarkup(post, firstOfDay) {
         <p class="club-format">${format}${format === "Áudio" && !uploaded(post)?.type.startsWith("audio/") ? " · gravação pendente" : ""}</p>
         <h3>${esc(post.title)}</h3>
         ${media}
-        ${notes ? `<p class="club-text">${esc(notes)}</p>` : ""}
+        ${notesMarkup(notes)}
       </article>
       <div class="club-meta">
         <span>${esc(post.time)} · ${esc(post.status)}</span>
