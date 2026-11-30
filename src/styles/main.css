@@ -1972,3 +1972,103 @@ main,
     padding: 10px 12px;
   }
 }
+
+.club-chat {
+  max-width: 760px;
+  margin: 0 auto 1.5rem;
+  border: 1px solid #e9dcee;
+  border-radius: 1.5rem;
+  background: #fcf9fd;
+  overflow: hidden;
+}
+
+.club-chat-header {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e9dcee;
+  background: #fff;
+}
+
+.club-chat-header img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.club-chat-header strong,
+.club-chat-header span {
+  display: block;
+}
+
+.club-chat-header span,
+.club-date,
+.club-meta,
+.club-format {
+  color: #694575;
+  font-size: .875rem;
+}
+
+.club-messages {
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+  list-style: none;
+  margin: 0;
+  padding: 1.25rem clamp(.75rem, 4vw, 2rem);
+}
+
+.club-date {
+  text-align: center;
+  padding-block: .5rem;
+}
+
+.club-entry {
+  width: min(100%, 34rem);
+  align-self: flex-end;
+}
+
+.club-message {
+  padding: .85rem 1rem;
+  border-radius: 1.15rem 1.15rem .35rem 1.15rem;
+  background: #eee0f4;
+  color: #301d38;
+  overflow-wrap: anywhere;
+}
+
+.club-message h3 {
+  margin: .2rem 0 .45rem;
+  font-size: 1rem;
+}
+
+.club-format,
+.club-text {
+  margin: 0;
+}
+
+.club-text {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.club-message :is(audio, video, img),
+#postPreviewImage audio {
+  display: block;
+  max-width: 100%;
+  margin-block: .5rem;
+}
+
+.club-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .65rem;
+  margin-top: .25rem;
+}
+
+.club-meta button {
+  min-height: 2rem;
+  padding: .2rem .55rem;
+}

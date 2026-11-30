@@ -1,3 +1,4 @@
+import { clubChatMarkup, clubFormat } from "./views/club-chat.js";
 import { openHighlight, initializeHighlights } from "./views/highlights.js";
 import { mountPostCarousel } from "./views/post-carousel.js";
 import { createPostViewer } from "./views/post-viewer.js?v=caption-2";
@@ -33,7 +34,7 @@ let loaded = false;
 let restoredLocal = false;
 
 async function refreshCalendar() {
-  if (syncing || $("#editor").open) return;
+  if (syncing || $("#editor").open || (club && [...$("#calendar").querySelectorAll("audio, video")].some(player => !player.paused))) return;
   syncing = true;
   try {
     const remote = await readCalendar();
@@ -132,10 +133,14 @@ function render() {
   $("#feedView").hidden = club;
   $("#tiktokView").hidden = club;
   $("#gridView").classList.toggle("selected", view === "grid" && !ideas);
+  $("#listView").textContent = club ? "Conversa" : "☷ Lista";
+  $("#new").textContent = club ? "＋ Nova mensagem" : "＋ Novo post";
   $("#listView").classList.toggle("selected", view === "list" || ideas);
   $("#feedView").classList.toggle("selected", view === "feed" && !ideas);
   $("#tiktokView").classList.toggle("selected", view === "tiktok" && !ideas);
-  if (view === "tiktok" && !ideas) {
+  if (club && view === "list") {
+    $("#calendar").innerHTML = clubChatMarkup(data);
+  } else if (view === "tiktok" && !ideas) {
     $("#calendar").innerHTML = tiktokFeedMarkup(data);
   } else if (view === "feed" && !ideas) {
     $("#calendar").innerHTML = feedMarkup(data);
@@ -195,13 +200,19 @@ function openEditor(id, date) {
     "notes",
     "cover",
   ])
-    $("#form").elements[name].value = p[name] || "";
+    $("#form").elements[name].value =
+      name === "format" && p.channel === CLUB_CHANNEL ? clubFormat(p) : p[name] || "";
+  const isClub = p.channel === CLUB_CHANNEL;
+  $("#uploadPost").textContent = isClub ? "＋ Adicionar áudio, foto ou vídeo" : "＋ Adicionar foto ou vídeo";
+  $("#postUploadFile").accept = isClub
+    ? "audio/*,image/*,video/*,.mp3,.m4a,.wav,.ogg,.heic,.heif"
+    : "image/*,video/*,.heic,.heif";
   draftUploadId = p.uploadId || "";
   $("#saveMediaFolder").hidden = !uploaded(p);
   refreshVideoActions(p);
   $("#postUploadStatus").textContent = uploaded(p)
     ? "Mídia anexada: " + uploaded(p).name
-    : "Adicione uma foto ou vídeo ao post.";
+    : isClub ? "Adicione um áudio, foto ou vídeo à mensagem." : "Adicione uma foto ou vídeo ao post.";
   updatePostPreview(p);
   setEditorMode(!id);
   $("#delete").hidden = !id;
@@ -210,6 +221,13 @@ function openEditor(id, date) {
   expandNotes();
 }
 $("#calendar").onclick = (e) => {
+  const message = e.target.closest("[data-club-edit]");
+  if (message) {
+    openEditor(message.dataset.clubEdit);
+    setEditorMode(true);
+    expandNotes();
+    return;
+  }
   const highlight = e.target.closest("[data-highlight]");
   if (highlight) {
     openHighlight(highlight.dataset.highlight);
@@ -225,7 +243,10 @@ $("#calendar").onclick = (e) => {
   }
 
   const post = e.target.closest("[data-id]");
-  if (post) return postViewer.open(posts.find(p => p.id === post.dataset.id));
+  if (post) {
+    const selected = posts.find(p => p.id === post.dataset.id);
+    return selected.channel === CLUB_CHANNEL ? openEditor(selected.id) : postViewer.open(selected);
+  }
   const day = e.target.closest("[data-date]");
   if (day) openEditor(null, day.dataset.date);
 };
@@ -331,7 +352,7 @@ $("#importFile").onchange = async (e) => {
           !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ||
           !statuses.includes(p.status) ||
           !["Instagram", "TikTok", "WhatsApp", CLUB_CHANNEL].includes(p.channel) ||
-          !["Reels", "Carrossel", "Stories", "Vídeo", "Imagem", "Mensagem"].includes(
+          !["Reels", "Carrossel", "Stories", "Vídeo", "Imagem", "Mensagem", "Áudio", "Enquete"].includes(
             p.format,
           ) ||
           ![
@@ -478,7 +499,7 @@ function updatePostPreview(post) {
   preview
     .querySelectorAll(".tt-ratio-controls")
     .forEach((element) => element.remove());
-  $("#postPreviewImage").querySelector("video")?.pause();
+  $("#postPreviewImage").querySelector("video, audio")?.pause();
   const image = $("#postPreviewImage");
   image.onclick = null;
   image.replaceChildren();
@@ -507,8 +528,13 @@ function updatePostPreview(post) {
   const url = coverUrl(post);
   if (!hasCarousel && url) {
     const isVideo = isVideoUpload(post);
-    const img = document.createElement(isVideo ? "video" : "img");
-    if (isVideo) {
+    const isAudio = uploaded(post)?.type.startsWith("audio/");
+    const img = document.createElement(isAudio ? "audio" : isVideo ? "video" : "img");
+    if (isAudio) {
+      img.controls = true;
+      img.preload = "none";
+      img.setAttribute("aria-label", post.title);
+    } else if (isVideo) {
       img.controls = true;
       img.playsInline = true;
       img.preload = "none";
@@ -544,11 +570,13 @@ $("#postUploadFile").onchange = async (event) => {
   if (!file) return;
   const status = $("#postUploadStatus");
   if (
+    !(($("#form").elements.channel.value === CLUB_CHANNEL) &&
+      (file.type.startsWith("audio/") || /\.(mp3|m4a|wav|ogg|aac|opus)$/i.test(file.name))) &&
     !file.type.startsWith("image/") &&
     !file.type.startsWith("video/") &&
     !/\.(heic|heif|mp4|mov|m4v|webm|ogv|avi|mkv)$/i.test(file.name)
   ) {
-    status.textContent = "Selecione uma imagem ou vídeo.";
+    status.textContent = "Selecione um arquivo em um dos formatos disponíveis.";
     return;
   }
   mediaPending = true;
@@ -569,9 +597,11 @@ $("#postUploadFile").onchange = async (event) => {
       );
     }
     const id = crypto.randomUUID();
-    await storeUpload(id, previewFile);
+    const attachment = await storeUpload(id, previewFile);
     if (!$("#editor").open || !editEnabled) return;
     draftUploadId = id;
+    const format = $("#form").elements.format;
+    if (attachment.type.startsWith("audio/") && format.value === "Mensagem") format.value = "Áudio";
     const current = editing
       ? { ...posts.find((p) => p.id === editing), uploadId: draftUploadId }
       : {
@@ -604,7 +634,7 @@ $("#saveMediaFolder").onclick = async () => {
   }
 };
 $("#editor").addEventListener("close", () =>
-  $("#postPreviewImage").querySelector("video")?.pause(),
+  $("#postPreviewImage").querySelector("video, audio")?.pause(),
 );
 
 function refreshVideoActions(post) {
@@ -634,7 +664,7 @@ $("#convertPostVideo").onclick = async () => {
   $("#convertPostVideo").disabled = true;
   $("#uploadPost").disabled = true;
   $("#cancelVideoConversion").hidden = false;
-  $("#postPreviewImage").querySelector("video")?.pause();
+  $("#postPreviewImage").querySelector("video, audio")?.pause();
   try {
     const { convertToMp4 } = await import("./services/video-conversion.js");
     const response = item.file ? null : await fetch(item.url, { signal: controller.signal });

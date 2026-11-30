@@ -45,7 +45,10 @@ export async function registerSyncedUploads(posts) {
 export async function storeUpload(id, file, originalFile = file) {
   const existing = items.get(id);
   if (existing?.synced) return existing;
-  const type = file.type || (/\.mov$/i.test(file.name) ? "video/quicktime" : "");
+  const extension = file.name.split(".").pop().toLowerCase();
+  const audioType = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav",
+    ogg: "audio/ogg", aac: "audio/aac", opus: "audio/ogg" }[extension];
+  const type = audioType || file.type || (extension === "mov" ? "video/quicktime" : "");
   const { url } = await calendarRequest("upload", { id, type, size: file.size });
   const response = await fetch(url, { method: "PUT", headers: { "Content-Type": type, "x-upsert": "false" }, body: file });
   if (!response.ok) throw new Error("Não foi possível enviar a mídia. Tente novamente.");

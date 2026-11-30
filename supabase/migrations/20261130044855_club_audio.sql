@@ -1,0 +1,1 @@
+update storage.buckets set allowed_mime_types = ARRAY(select distinct mime from unnest(allowed_mime_types || array['audio/mpeg','audio/mp4','audio/wav','audio/ogg','audio/aac','audio/webm']) mime order by mime) where id = 'charmy-media';

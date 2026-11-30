@@ -7,7 +7,8 @@ const media = db.storage.from("charmy-media");
 const maxFileSize = 50 * 1024 * 1024;
 const mediaId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mediaTypes = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp",
-  "video/mp4", "video/quicktime", "video/webm", "video/ogg"]);
+  "video/mp4", "video/quicktime", "video/webm", "video/ogg",
+  "audio/mpeg", "audio/mp4", "audio/wav", "audio/ogg", "audio/aac", "audio/webm"]);
 const encode = new TextEncoder();
 const key = crypto.subtle.importKey("raw", encode.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 const headers = {
