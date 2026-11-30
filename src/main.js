@@ -1,3 +1,4 @@
+import { monthlyKpis } from "./views/monthly-kpis.js";
 import { clubChatMarkup, clubFormat } from "./views/club-chat.js";
 import { openHighlight, initializeHighlights } from "./views/highlights.js";
 import { mountPostCarousel } from "./views/post-carousel.js";
@@ -27,6 +28,7 @@ import { loadLegacyPosts, readCalendar, savePosts } from "./services/storage.js"
 import { card } from "./views/post-card.js";
 
 const $ = (selector) => document.querySelector(selector);
+const openMonthlyKpis = monthlyKpis();
 const legacyPosts = loadLegacyPosts(null);
 let posts = (legacyPosts ?? [...notionPosts, ...suggestions]).map(applyArtworkFormat);
 let syncing = false;
@@ -315,6 +317,7 @@ $("#kpisNav").onclick = () => {
   kpis = true;
   ideas = false;
   render();
+  openMonthlyKpis();
 };
 $("#export").onclick = () => {
   const url = URL.createObjectURL(

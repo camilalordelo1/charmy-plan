@@ -63,7 +63,7 @@
         <div class="toolbar">
           <div>
             <h2 id="kpisTitle">KPIs</h2>
-            <p>Indicadores do planejamento · Dezembro de 2026</p>
+            <p>Medições mensais do planejamento</p>
           </div>
         </div>
         <div class="stats">
@@ -75,11 +75,18 @@
             <span>APROVADOS</span><strong id="approved">0</strong
             ><small>prontos para brilhar ✧</small>
           </div>
-          <div class="monthNote">
-            <i>O seu jeito.<br />A sua Charmy.</i
-            ><span>CONTEÚDO QUE APROXIMA ♡</span>
-          </div>
         </div>
+        <form id="kpiForm" class="kpi-form">
+          <div class="kpi-controls">
+            <label for="kpiMonth">Mês das medições<input type="month" id="kpiMonth" value="2026-12" required></label>
+            <button type="button" id="kpiReload">Recarregar</button>
+            <button class="primary" type="submit" id="kpiSave" disabled>Salvar medições</button>
+          </div>
+          <p id="kpiStatus" role="status"></p>
+          <fieldset id="kpiFields" class="kpi-fields" disabled>
+            <legend class="kpi-sr-only">Indicadores do mês</legend>
+          </fieldset>
+        </form>
       </section>
       <section class="planner" id="calendarPanel">
         <div class="toolbar">
