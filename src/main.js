@@ -18,7 +18,7 @@ import { postProposal, needsProduction } from "./services/post-proposal.js";
 import { postMedia } from "./data/post-media.js";
 import { feedMarkup, coverUrl, postCaption } from "./views/instagram-feed.js";
 import { mediaPreviews } from "./data/media-previews.js";
-import { matchesPostCategory } from "./utils/post-filter.js";
+import { CLUB_CHANNEL, matchesPostCategory } from "./utils/post-filter.js";
 import { notionPosts } from "./data/notion-posts.js";
 import { openMediaLibrary } from "./views/media-library.js";
 import { suggestions } from "./data/posts.js";
@@ -51,6 +51,7 @@ async function refreshCalendar() {
 }
 let view = "grid";
 let ideas = false;
+let club = false;
 let kpis = false;
 let media = false;
 let editing = null;
@@ -90,7 +91,7 @@ function filtered() {
     .filter(
       (p) =>
         (!ideas || p.status === "Ideia") &&
-        matchesPostCategory(p, $("#channel").value) &&
+        matchesPostCategory(p, club ? CLUB_CHANNEL : $("#channel").value) &&
         (!$("#status").value || p.status === $("#status").value) &&
         `${p.title} ${p.notes} ${p.pillar}`
           .toLowerCase()
@@ -105,7 +106,8 @@ function render() {
   $("#new").hidden = kpis || media;
   $("main > .localnote").hidden = kpis || media;
   for (const [id, active] of [
-    ["calendarNav", !ideas && !kpis && !media],
+    ["calendarNav", !club && !ideas && !kpis && !media],
+    ["clubNav", club],
     ["ideasNav", ideas && !kpis && !media],
     ["kpisNav", kpis],
     ["mediaNav", media],
@@ -122,10 +124,13 @@ function render() {
   const data = filtered();
   $("#viewTitle").textContent = ideas
     ? "Banco de ideias"
-    : "Calendário editorial";
+    : club ? CLUB_CHANNEL : "Calendário editorial";
   $("#viewDescription").textContent = ideas
     ? "Rascunhos para transformar em conteúdo."
-    : "Cada post, uma nova conexão.";
+    : club ? "Canal de transmissão do Instagram" : "Cada post, uma nova conexão.";
+  $("#channel").hidden = club;
+  $("#feedView").hidden = club;
+  $("#tiktokView").hidden = club;
   $("#gridView").classList.toggle("selected", view === "grid" && !ideas);
   $("#listView").classList.toggle("selected", view === "list" || ideas);
   $("#feedView").classList.toggle("selected", view === "feed" && !ideas);
@@ -135,8 +140,13 @@ function render() {
   } else if (view === "feed" && !ideas) {
     $("#calendar").innerHTML = feedMarkup(data);
   } else if (view === "list" || ideas) {
-    $("#calendar").innerHTML =
-      `<div class="list">${data.length ? data.map((p) => card(p, true)).join("") : '<div class="empty">Nenhum post por aqui. Que tal criar uma nova ideia? ✧</div>'}</div>`;
+    const emptyMessage = club
+      ? "Nenhuma publicação do Clube Charmy para estes filtros."
+      : "Nenhum post por aqui. Que tal criar uma nova ideia? ✧";
+    const entries = data.length
+      ? data.map((post) => card(post, true)).join("")
+      : `<div class="empty">${emptyMessage}</div>`;
+    $("#calendar").innerHTML = `<div class="list">${entries}</div>`;
   } else {
     let html =
       '<div class="weekdays">' +
@@ -168,8 +178,8 @@ function openEditor(id, date) {
         title: "",
         date: date || "2026-12-01",
         time: "18:00",
-        channel: "Instagram",
-        format: "Reels",
+        channel: club ? CLUB_CHANNEL : "Instagram",
+        format: club ? "Mensagem" : "Reels",
         status: "Ideia",
         pillar: "Estilo & identidade",
         notes: "",
@@ -258,12 +268,22 @@ $("#listView").onclick = () => {
   render();
 };
 $("#ideasNav").onclick = () => {
+  club = false;
   media = false;
   kpis = false;
   ideas = true;
   render();
 };
+$("#clubNav").onclick = () => {
+  club = true;
+  media = false;
+  kpis = false;
+  ideas = false;
+  view = "list";
+  render();
+};
 $("#calendarNav").onclick = () => {
+  club = false;
   media = false;
   kpis = false;
   ideas = false;
@@ -271,6 +291,7 @@ $("#calendarNav").onclick = () => {
   render();
 };
 $("#kpisNav").onclick = () => {
+  club = false;
   media = false;
   kpis = true;
   ideas = false;
@@ -309,8 +330,8 @@ $("#importFile").onchange = async (e) => {
           !/^2026-12-(0[1-9]|[12]\d|3[01])$/.test(p.date) ||
           !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ||
           !statuses.includes(p.status) ||
-          !["Instagram", "TikTok", "WhatsApp"].includes(p.channel) ||
-          !["Reels", "Carrossel", "Stories", "Vídeo", "Imagem"].includes(
+          !["Instagram", "TikTok", "WhatsApp", CLUB_CHANNEL].includes(p.channel) ||
+          !["Reels", "Carrossel", "Stories", "Vídeo", "Imagem", "Mensagem"].includes(
             p.format,
           ) ||
           ![
@@ -362,6 +383,7 @@ $("#addScripts").onclick = () => {
 render();
 
 $("#mediaNav").onclick = () => {
+  club = false;
   media = true;
   kpis = false;
   ideas = false;

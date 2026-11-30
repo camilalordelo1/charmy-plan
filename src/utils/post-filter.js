@@ -1,3 +1,5 @@
+export const CLUB_CHANNEL = "Clube Charmy";
+
 // Notion records can include more than one destination in their original schedule.
 export function matchesPostCategory(post, category) {
   if (!category) return true;
